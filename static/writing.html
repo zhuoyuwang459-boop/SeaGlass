@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>梦海拾遗 | 潜心录</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@200;500;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --deep-sea: #010409; --dream-cyan: #00f2ff; --dream-purple: #7000ff; --glass: rgba(255, 255, 255, 0.05); }
+        body { background: var(--deep-sea); color: #fff; font-family: 'Noto Serif SC', serif; margin: 0; min-height: 100vh; }
+        
+        /* 交互背景 */
+        .glow-bg { position: fixed; inset: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(112, 0, 255, 0.25) 0%, rgba(0, 242, 255, 0.12) 30%, transparent 60%); z-index: -1; transition: background 0.2s ease-out; pointer-events: none; }
+        #star-canvas { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+
+        /* --- 导航栏同步 (与 Gallery 一致) --- */
+        .nav-glass {
+            background: rgba(2, 6, 13, 0.9);
+            backdrop-filter: blur(30px);
+            border-bottom: 1px solid rgba(0, 242, 255, 0.2);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
+        .shimmer-text { background: linear-gradient(90deg, #fff, var(--dream-cyan), #fff); background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 4s linear infinite; }
+        @keyframes shimmer { to { background-position: 200% center; } }
+
+        /* 显眼的导航按钮 */
+        .nav-btn-highlight {
+            background: rgba(0, 242, 255, 0.1);
+            border: 1px solid rgba(0, 242, 255, 0.4);
+            color: var(--dream-cyan);
+            padding: 0.5rem 1.5rem;
+            border-radius: 99px;
+            font-weight: 500;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        .nav-btn-highlight:hover {
+            background: var(--dream-cyan);
+            color: #000;
+            box-shadow: 0 0 15px var(--dream-cyan);
+            transform: translateY(-2px);
+        }
+
+        /* 书写面板样式 */
+        .glass-panel { background: var(--glass); backdrop-filter: blur(50px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 60px; }
+        .ai-glow { text-shadow: 0 0 20px rgba(0, 242, 255, 0.4); color: rgba(255,255,255,0.9); }
+        textarea, input { background: transparent !important; border: none !important; outline: none !important; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .save-btn { background: linear-gradient(135deg, var(--dream-cyan), var(--dream-purple)); box-shadow: 0 10px 30px rgba(0, 242, 255, 0.3); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .save-btn:hover:not(:disabled) { transform: scale(1.02) translateY(-5px); filter: brightness(1.2); }
+        
+        .img-fragment { border: 1px solid rgba(0, 242, 255, 0.3); transition: 0.3s; cursor: pointer; }
+        .img-fragment:hover { border-color: #ef4444; transform: scale(1.05); }
+    </style>
+</head>
+<body x-data="writeApp()" @mousemove="handleMouseMove($event)" class="overflow-y-auto scrollbar-hide">
+    
+    <div class="glow-bg" :style="`--x: ${mouseX}px; --y: ${mouseY}px` shadow-inner"></div>
+    <canvas id="star-canvas"></canvas>
+
+    <!-- 同步后的显眼导航栏 -->
+    <nav class="fixed top-0 w-full p-6 z-[100] nav-glass">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row gap-8 justify-between items-center">
+            <div class="flex items-center gap-8">
+                <a href="/" class="group flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full border border-cyan-400 flex items-center justify-center group-hover:rotate-180 transition duration-700">
+                        <span class="text-cyan-400 text-xs">«</span>
+                    </div>
+                    <h1 class="text-3xl font-black tracking-[0.4em] shimmer-text">潜心录</h1>
+                </a>
+            </div>
+            
+            <div class="flex gap-4">
+                <a href="/gallery" class="nav-btn-highlight text-xs">沉迹廊</a>
+                <a href="/summary" class="nav-btn-highlight text-xs">潮汐简</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主体内容逻辑保持不动 -->
+    <main class="relative z-10 pt-40 pb-20 px-8 flex flex-col lg:flex-row gap-8 max-w-[1600px] mx-auto">
+        <!-- 左侧书写区 -->
+        <div class="w-full lg:w-3/5 glass-panel p-10 md:p-16 flex flex-col relative group">
+            <input x-model="title" class="text-5xl font-black mb-12 placeholder-white/5 tracking-tight text-white/90" placeholder="为这段记忆命名...">
+            <textarea x-model="content" @input.debounce.800ms="getEcho()" class="w-full min-h-[450px] text-2xl font-light leading-relaxed scrollbar-hide text-white/70" placeholder="开始书写..."></textarea>
+
+            <div class="mt-10 flex flex-col gap-6 border-t border-white/5 pt-10">
+                <div class="flex items-center gap-6">
+                    <input type="file" id="img" class="hidden" multiple @change="previewImage">
+                    <button @click="document.getElementById('img').click()" class="px-6 py-2 border border-cyan-500/30 rounded-full text-[10px] tracking-[0.4em] text-cyan-400 hover:bg-cyan-500/10 transition uppercase">
+                        + 关联图像碎片
+                    </button>
+                    <span class="text-[10px] opacity-20 uppercase tracking-widest">点击预览图可移除</span>
+                </div>
+                <div class="flex flex-wrap gap-4">
+                    <template x-for="(src, i) in imgSrcs" :key="i">
+                        <img :src="src" @click="removeImage(i)" class="w-24 h-24 object-cover rounded-2xl img-fragment shadow-xl">
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧 AI 区 -->
+        <div class="w-full lg:w-2/5 flex flex-col gap-8">
+            <div class="flex-1 glass-panel p-12 min-h-[400px]">
+                <div class="flex items-center justify-between mb-10">
+                    <h2 class="text-[10px] tracking-[0.5em] text-cyan-400 font-bold uppercase">知音 · 共鸣中枢</h2>
+                    <div x-show="isTyping" class="flex gap-1.5"><span class="w-1 h-1 bg-cyan-400 rounded-full animate-bounce"></span><span class="w-1 h-1 bg-cyan-400 rounded-full animate-bounce [animation-delay:0.2s]"></span><span class="w-1 h-1 bg-cyan-400 rounded-full animate-bounce [animation-delay:0.4s]"></span></div>
+                </div>
+                <div class="text-3xl font-extralight italic leading-relaxed ai-glow" x-html="echo"></div>
+            </div>
+            <button @click="save()" :disabled="isSaving" class="h-40 rounded-[4rem] save-btn text-black text-3xl font-black tracking-[1rem] disabled:opacity-30">
+                <span x-text="isSaving ? '正在同调记忆...' : '封存记忆'"></span>
+            </button>
+        </div>
+    </main>
+
+    <!-- 底部状态 -->
+    <footer class="fixed bottom-6 left-12 flex items-center gap-4 opacity-20 pointer-events-none z-50">
+        <span class="w-2 h-2 bg-cyan-500 rounded-full animate-pulse"></span>
+        <span class="text-[9px] tracking-[0.8em] uppercase" x-text="`系统深度: 4000M / 坐标: ${mouseX}, ${mouseY}`"></span>
+    </footer>
+
+    <script>
+        // 粒子逻辑保持不动
+        const canvas = document.getElementById('star-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const mouse = { x: -1000, y: -1000 };
+
+        class Particle {
+            constructor() { this.reset(); }
+            reset() { this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; this.vx = (Math.random() - 0.5) * 0.2; this.vy = (Math.random() - 0.5) * 0.2; this.size = Math.random() * 2 + 0.5; this.alpha = Math.random() * 0.5 + 0.1; this.color = Math.random() > 0.1 ? '#fff' : '#00f2ff'; }
+            update() {
+                let dx = mouse.x - this.x; let dy = mouse.y - this.y; let distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance < 400) { this.vx += dx * 0.0005 * (400 - distance) / 400; this.vy += dy * 0.0005 * (400 - distance) / 400; }
+                this.x += this.vx; this.y += this.vy; this.vx *= 0.98; this.vy *= 0.98;
+                if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height) this.reset();
+            }
+            draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fillStyle = this.color; ctx.globalAlpha = this.alpha; ctx.shadowColor = this.color; ctx.shadowBlur = 10; ctx.fill(); }
+        }
+
+        function initCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; particles = []; const count = Math.floor((canvas.width * canvas.height) / 8000); for (let i = 0; i < count; i++) particles.push(new Particle()); }
+        function animate() { ctx.clearRect(0, 0, canvas.width, canvas.height); particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(animate); }
+
+        function writeApp() {
+            return {
+                title: '', content: '', echo: '待君落墨...', imgSrcs: [], imgFiles: [], isTyping: false, isSaving: false, mouseX: 0, mouseY: 0,
+                init() { initCanvas(); animate(); window.addEventListener('resize', initCanvas); },
+                handleMouseMove(e) { this.mouseX = e.clientX; this.mouseY = e.clientY; mouse.x = e.clientX; mouse.y = e.clientY; },
+                previewImage(e) {
+                    const files = Array.from(e.target.files || []);
+                    this.imgFiles = [...this.imgFiles, ...files];
+                    this.imgSrcs = this.imgFiles.map(f => URL.createObjectURL(f));
+                },
+                removeImage(i) {
+                    this.imgFiles.splice(i, 1);
+                    this.imgSrcs.splice(i, 1);
+                },
+                async getEcho() {
+                    if (this.content.length < 5) return;
+                    this.isTyping = true;
+                    try {
+                        const res = await fetch('/ai/echo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: this.content }) });
+                        const reader = res.body.getReader(); const decoder = new TextDecoder(); this.echo = "";
+                        while (true) { const { value, done } = await reader.read(); if (done) break; this.echo += decoder.decode(value); }
+                    } catch (e) { this.echo = "此时无声胜有声。"; } finally { this.isTyping = false; }
+                },
+                async save() {
+                    if (!this.content) return alert("空无一物的记忆无法封存。");
+                    this.isSaving = true;
+                    try {
+                        const res = await fetch(`/diaries/?content=${encodeURIComponent(this.content)}&title=${encodeURIComponent(this.title)}`, { method: 'POST' });
+                        const diary = await res.json();
+                        for (const f of this.imgFiles) {
+                            const fd = new FormData(); fd.append('file', f);
+                            await fetch(`/diaries/${diary.id}/images`, { method: 'POST', body: fd });
+                        }
+                        location.href = '/gallery';
+                    } catch (e) { alert("失败。"); this.isSaving = false; }
+                }
+            }
+        }
+    </script>
+</body>
+</html>

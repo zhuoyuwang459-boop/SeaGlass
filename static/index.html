@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>梦海拾遗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@200;500;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --deep-sea: #010409;
+            --dream-cyan: #00f2ff;
+            --dream-purple: #7000ff;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--deep-sea);
+            font-family: 'Noto Serif SC', serif;
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* 交互背景光：亮度提升 */
+        .glow-bg {
+            position: fixed; inset: 0;
+            background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), 
+                        rgba(112, 0, 255, 0.25) 0%, 
+                        rgba(0, 242, 255, 0.1) 30%, 
+                        transparent 60%);
+            z-index: -1;
+            transition: background 0.2s ease-out;
+            pointer-events: none;
+        }
+
+        #star-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* UI容器 */
+        .ui-container {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .ui-container * {
+            pointer-events: auto;
+        }
+
+        /* 标题：更大、更亮 */
+        .shimmer-text {
+            background: linear-gradient(90deg, #fff, var(--dream-cyan), #fff);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 4s linear infinite;
+            text-shadow: 0 0 30px rgba(0, 242, 255, 0.3);
+        }
+
+        @keyframes shimmer {
+            to { background-position: 200% center; }
+        }
+
+        /* 卡片增强 */
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50px;
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .glass-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--dream-cyan);
+            transform: translateY(-25px);
+            box-shadow: 0 0 50px rgba(0, 242, 255, 0.25);
+        }
+
+        .nav-label {
+            writing-mode: vertical-rl;
+            letter-spacing: 0.8em;
+            font-size: 2.8rem;
+            font-weight: 200;
+            text-shadow: 0 0 15px rgba(255,255,255,0.4);
+        }
+
+        /* 更亮的交互圆环 */
+        .decorative-circle {
+            position: absolute;
+            top: -30px; right: -30px;
+            width: 120px; height: 120px;
+            border: 2px solid rgba(0, 242, 255, 0.3);
+            border-radius: 50%;
+            transition: 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.1);
+        }
+
+        .glass-card:hover .decorative-circle {
+            transform: scale(1.6);
+            border-color: var(--dream-cyan);
+            box-shadow: 0 0 40px rgba(0, 242, 255, 0.4);
+            opacity: 1;
+        }
+
+        /* 底部高亮状态 */
+        .status-active {
+            color: var(--dream-cyan);
+            text-shadow: 0 0 12px var(--dream-cyan);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body x-data="dreamApp()" @mousemove="handleMouseMove($event)">
+
+    <!-- 背景交互层 -->
+    <div class="glow-bg" :style="`--x: ${mouseX}px; --y: ${mouseY}px` shadow-inner"></div>
+    <canvas id="star-canvas"></canvas>
+
+    <div class="ui-container h-screen flex flex-col items-center justify-between py-16 px-12">
+        
+        <!-- 标题区域：显著放大 -->
+        <header class="text-center">
+            <h1 class="text-8xl font-black tracking-[2.5rem] shimmer-text mb-8">梦海拾遗</h1>
+            <div class="h-[2px] w-96 bg-gradient-to-r from-transparent via-cyan-400 to-transparent mx-auto opacity-50"></div>
+            <p class="mt-8 text-sm tracking-[1.5em] opacity-40 font-extralight text-cyan-100 uppercase">Archive of Underwater Memories</p>
+        </header>
+
+        <!-- 卡片导航 -->
+        <main class="flex gap-20 items-center justify-center">
+            <div class="glass-card w-56 h-80 flex flex-col items-center justify-center group" onclick="location.href='/writing'">
+                <div class="nav-label">潜心录</div>
+                <div class="decorative-circle"></div>
+                <div class="mt-8 text-[10px] text-cyan-400/40 group-hover:text-cyan-400 transition tracking-widest uppercase">Submerge</div>
+            </div>
+
+            <div class="glass-card w-72 h-[500px] flex flex-col items-center justify-center group" onclick="location.href='/gallery'">
+                <div class="nav-label text-6xl">沉迹廊</div>
+                <div class="decorative-circle" style="width: 160px; height: 160px;"></div>
+                <div class="mt-12 text-[10px] text-cyan-400/40 group-hover:text-cyan-400 transition tracking-widest uppercase">Salvage</div>
+            </div>
+
+            <div class="glass-card w-56 h-80 flex flex-col items-center justify-center group" onclick="location.href='/summary'">
+                <div class="nav-label">潮汐简</div>
+                <div class="decorative-circle"></div>
+                <div class="mt-8 text-[10px] text-cyan-400/40 group-hover:text-cyan-400 transition tracking-widest uppercase">Analysis</div>
+            </div>
+        </main>
+
+        <!-- 底部高亮 -->
+        <footer class="w-full flex justify-between items-end border-t border-white/10 pt-10">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center gap-4">
+                    <span class="w-3 h-3 bg-cyan-400 rounded-full animate-ping shadow-[0_0_15px_#00f2ff]"></span>
+                    <span class="text-xs tracking-[0.8em] status-active uppercase">系统共鸣中</span>
+                </div>
+                <div class="text-[10px] opacity-20 tracking-widest" x-text="`坐标：${mouseX} Px / ${mouseY} Px`"></div>
+            </div>
+
+            <div class="text-right">
+                <div class="text-5xl font-thin tracking-tighter text-cyan-400/60" x-text="time"></div>
+                <div class="text-[10px] opacity-30 mt-3 tracking-[0.6em]">梦海拾遗 · 档案中心</div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('star-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const mouse = { x: -1000, y: -1000 };
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.3;
+                this.vy = (Math.random() - 0.5) * 0.3;
+                this.size = Math.random() * 2.5 + 0.5;
+                this.alpha = Math.random() * 0.5 + 0.2;
+                this.color = Math.random() > 0.1 ? '#fff' : '#00f2ff';
+            }
+            update() {
+                // 缓和汇聚逻辑
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < 500) {
+                    // 力量非常柔和 (0.02)
+                    this.vx += dx * 0.0005 * (500 - distance) / 500;
+                    this.vy += dy * 0.0005 * (500 - distance) / 500;
+                }
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 阻力让动作变优雅
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+
+                // 边界循环
+                if (this.x < 0) this.x = canvas.width;
+                if (this.x > canvas.width) this.x = 0;
+                if (this.y < 0) this.y = canvas.height;
+                if (this.y > canvas.height) this.y = 0;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                // 增加辉光
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fill();
+            }
+        }
+
+        function initCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            particles = [];
+            const count = Math.floor((canvas.width * canvas.height) / 3500);
+            for (let i = 0; i < count; i++) particles.push(new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', initCanvas);
+
+        function dreamApp() {
+            return {
+                mouseX: 0, mouseY: 0, time: '',
+                init() {
+                    initCanvas();
+                    animate();
+                    setInterval(() => {
+                        const n = new Date();
+                        this.time = n.getHours().toString().padStart(2, '0') + ':' + 
+                                    n.getMinutes().toString().padStart(2, '0') + ':' +
+                                    n.getSeconds().toString().padStart(2, '0');
+                    }, 1000);
+                },
+                handleMouseMove(e) {
+                    this.mouseX = e.clientX;
+                    this.mouseY = e.clientY;
+                    mouse.x = e.clientX;
+                    mouse.y = e.clientY;
+                }
+            }
+        }
+    </script>
+</body>
+</html>

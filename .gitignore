@@ -1,0 +1,30 @@
+# --- 隐私与用户数据 (严禁上传) ---
+.env
+data/
+static/uploads/*
+# 排除上传文件夹但保留文件夹本身（可选）
+!static/uploads/.gitkeep
+
+# --- PyInstaller 打包产物 (体积巨大) ---
+build/
+dist/
+# 如果你想让别人也能用你的配置打包，可以不忽略 .spec
+# 梦海拾遗.spec
+
+# --- Python 自动生成的缓存 ---
+__pycache__/
+app/**/__pycache__/
+*.py[cod]
+*$py.class
+
+# --- 虚拟环境 ---
+feast_env/
+.venv/
+venv/
+env/
+
+# --- 编辑器与系统临时文件 ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

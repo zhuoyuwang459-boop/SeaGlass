@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>梦海拾遗 | 潮汐简</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- 引入 Markdown 解析库 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@200;400;500;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --deep-sea: #010409;
+            --dream-cyan: #00f2ff;
+            --dream-purple: #7000ff;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        body { 
+            background: var(--deep-sea); 
+            color: #fff; 
+            font-family: 'Noto Serif SC', serif; 
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .glow-bg {
+            position: fixed; inset: 0;
+            background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), 
+                        rgba(112, 0, 255, 0.2) 0%, 
+                        rgba(0, 242, 255, 0.08) 30%, 
+                        transparent 60%);
+            z-index: -1;
+            transition: background 0.2s ease-out;
+            pointer-events: none;
+        }
+        #star-canvas { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+
+        .nav-glass {
+            background: rgba(2, 6, 13, 0.9);
+            backdrop-filter: blur(40px);
+            border-bottom: 1px solid rgba(0, 242, 255, 0.15);
+            z-index: 100;
+        }
+
+        .nav-btn-highlight {
+            background: rgba(0, 242, 255, 0.1);
+            border: 1px solid rgba(0, 242, 255, 0.4);
+            color: var(--dream-cyan);
+            padding: 0.5rem 1.5rem;
+            border-radius: 99px;
+            font-weight: 500;
+            transition: all 0.3s;
+            letter-spacing: 0.1em;
+        }
+        .nav-btn-highlight:hover {
+            background: var(--dream-cyan);
+            color: #000;
+            box-shadow: 0 0 15px var(--dream-cyan);
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 4rem;
+        }
+
+        .mood-path {
+            stroke: var(--dream-cyan);
+            stroke-width: 3;
+            fill: none;
+            filter: drop-shadow(0 0 10px var(--dream-cyan));
+            transition: all 1.5s ease-in-out;
+        }
+
+        /* --- 考古报告内容样式定制 (Markdown 渲染后) --- */
+        .report-content {
+            font-size: 1.25rem;
+            font-weight: 300;
+            line-height: 2.4;
+            color: rgba(255, 255, 255, 0.85);
+            letter-spacing: 0.03em;
+        }
+        .report-content h1, .report-content h2, .report-content h3 {
+            color: var(--dream-cyan);
+            font-weight: 700;
+            margin-top: 2.5rem;
+            margin-bottom: 1.5rem;
+            letter-spacing: 0.2em;
+        }
+        .report-content h1 { font-size: 2.5rem; text-align: center; }
+        .report-content h2 { font-size: 1.8rem; border-bottom: 1px solid rgba(0,242,255,0.1); padding-bottom: 0.5rem; }
+        .report-content h3 { font-size: 1.4rem; }
+        .report-content strong { color: #fff; font-weight: 600; text-shadow: 0 0 10px rgba(0,242,255,0.3); }
+        .report-content p { margin-bottom: 1.5rem; }
+        .report-content ul { list-style: none; padding-left: 1.5rem; }
+        .report-content li { position: relative; margin-bottom: 0.5rem; }
+        .report-content li::before { content: "•"; color: var(--dream-cyan); position: absolute; left: -1.2rem; }
+
+        .shimmer-text {
+            background: linear-gradient(90deg, #fff, var(--dream-cyan), #fff);
+            background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            animation: shimmer 4s linear infinite;
+        }
+        @keyframes shimmer { to { background-position: 200% center; } }
+
+        .month-picker {
+            background: rgba(0, 242, 255, 0.08);
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            color: var(--dream-cyan);
+            outline: none;
+        }
+        input[type="month"]::-webkit-calendar-picker-indicator { filter: invert(0.8) sepia(1) saturate(5); cursor: pointer; }
+        
+        .sync-btn {
+            background: linear-gradient(135deg, var(--dream-cyan), var(--dream-purple));
+            color: #000;
+            transition: all 0.4s;
+        }
+        .sync-btn:hover { transform: scale(1.02) translateY(-3px); box-shadow: 0 0 30px rgba(0, 242, 255, 0.4); }
+    </style>
+</head>
+<body x-data="summaryApp()" @mousemove="handleMouseMove($event)">
+
+    <div class="glow-bg" :style="`--x: ${mouseX}px; --y: ${mouseY}px` shadow-inner"></div>
+    <canvas id="star-canvas"></canvas>
+
+    <nav class="fixed top-0 w-full p-6 z-[100] nav-glass">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row gap-8 justify-between items-center">
+            <div class="flex items-center gap-8">
+                <a href="/" class="group flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full border border-cyan-400 flex items-center justify-center group-hover:rotate-180 transition duration-700">
+                        <span class="text-cyan-400 text-xs">«</span>
+                    </div>
+                    <h1 class="text-3xl font-black tracking-[0.4em] shimmer-text">潮汐简</h1>
+                </a>
+            </div>
+            
+            <div class="flex items-center gap-6">
+                <span class="text-[10px] opacity-20 tracking-widest uppercase">观测月份</span>
+                <input type="month" x-model="selectedMonth" @change="init()"
+                       class="month-picker px-5 py-2.5 rounded-full text-xs font-bold tracking-widest cursor-pointer">
+            </div>
+
+            <div class="flex gap-4">
+                <a href="/writing" class="nav-btn-highlight text-xs uppercase">潜心录</a>
+                <a href="/gallery" class="nav-btn-highlight text-xs uppercase">沉迹廊</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="relative z-10 pt-48 px-10 max-w-6xl mx-auto space-y-16 pb-64">
+        
+        <div class="glass-panel p-16">
+            <div class="flex justify-between items-end mb-12">
+                <div>
+                    <h3 class="text-xs tracking-[0.5em] text-cyan-400 font-bold uppercase mb-2">Tidal Fluctuations</h3>
+                    <h2 class="text-4xl font-black tracking-tight">情绪潮汐能谱</h2>
+                </div>
+            </div>
+
+            <div class="relative h-64 w-full">
+                <svg class="w-full h-full overflow-visible" viewBox="0 0 1000 100">
+                    <line x1="0" y1="0" x2="1000" y2="0" stroke="rgba(0, 242, 255, 0.1)" />
+                    <line x1="0" y1="50" x2="1000" y2="50" stroke="rgba(0, 242, 255, 0.05)" style="stroke-dasharray: 5,5" />
+                    <line x1="0" y1="100" x2="1000" y2="100" stroke="rgba(0, 242, 255, 0.1)" />
+                    <path :d="moodPath" class="mood-path" />
+                </svg>
+            </div>
+            <div class="flex justify-between mt-8 text-[10px] opacity-20 tracking-[1em] uppercase">
+                <span>Month Start</span>
+                <span>Tidal Flow</span>
+                <span>Month End</span>
+            </div>
+        </div>
+
+        <div class="glass-panel p-20 min-h-[500px] relative overflow-hidden">
+            <div x-show="loading" class="absolute inset-0 flex flex-col items-center justify-center bg-black/20 backdrop-blur-md z-20">
+                <div class="w-12 h-12 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
+                <p class="mt-8 text-[10px] tracking-[1em] uppercase text-cyan-400 animate-pulse">正在同调深海数据...</p>
+            </div>
+
+            <div class="max-w-4xl mx-auto">
+                <div class="flex items-center gap-6 mb-16 opacity-40">
+                    <div class="h-px flex-1 bg-cyan-400/20"></div>
+                    <span class="text-[10px] tracking-[1rem] uppercase text-cyan-400">Soul Archaeology Report</span>
+                    <div class="h-px flex-1 bg-cyan-400/20"></div>
+                </div>
+
+                <!-- 核心改进：此处使用了 Markdown 解析后的内容 -->
+                <div class="report-content" x-html="report"></div>
+
+                <div class="mt-24 pt-12 border-t border-white/5 text-center">
+                    <button @click="generateReport()" 
+                            class="px-12 py-4 rounded-full sync-btn text-xs font-black tracking-[0.6em] uppercase">
+                        启动灵魂考古程序
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('star-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const mouse = { x: -1000, y: -1000 };
+
+        class Particle {
+            constructor() { this.reset(); }
+            reset() {
+                this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.3; this.vy = (Math.random() - 0.5) * 0.3;
+                this.size = Math.random() * 2; this.alpha = Math.random() * 0.5 + 0.1;
+                this.color = Math.random() > 0.1 ? '#fff' : '#00f2ff';
+            }
+            update() {
+                let dx = mouse.x - this.x; let dy = mouse.y - this.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 500) {
+                    this.vx += dx * 0.00005 * (500 - dist) / 500;
+                    this.vy += dy * 0.00005 * (500 - dist) / 500;
+                }
+                this.x += this.vx; this.y += this.vy;
+                this.vx *= 0.98; this.vy *= 0.98;
+                if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height) this.reset();
+            }
+            draw() {
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color; ctx.globalAlpha = this.alpha;
+                ctx.shadowBlur = 8; ctx.shadowColor = this.color; ctx.fill();
+            }
+        }
+
+        function initCanvas() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 150; i++) particles.push(new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+
+        function summaryApp() {
+            return {
+                items: [], 
+                report: '<p class="opacity-20 text-center italic">点击下方按钮，开始深度同调本月记忆...</p>', 
+                loading: false,
+                selectedMonth: new Date().toISOString().slice(0, 7),
+                mouseX: 0, mouseY: 0,
+
+                async init() {
+                    initCanvas(); animate();
+                    window.addEventListener('resize', initCanvas);
+                    try {
+                        const res = await fetch(`/diaries/month/${this.selectedMonth}`);
+                        this.items = await res.json();
+                    } catch(e) { console.error(e); }
+                },
+
+                handleMouseMove(e) {
+                    this.mouseX = e.clientX; this.mouseY = e.clientY;
+                    mouse.x = e.clientX; mouse.y = e.clientY;
+                },
+
+                get moodPath() {
+                    if (this.items.length === 0) return "M 0 50 L 1000 50";
+                    const width = 1000;
+                    const sorted = [...this.items].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+                    let points = sorted.map((d, i) => {
+                        const x = (i / (Math.max(1, sorted.length - 1))) * width;
+                        const y = 50 - (d.mood_score * 45);
+                        return `${x},${y}`;
+                    });
+                    return points.length > 1 ? "M " + points.join(" L ") : `M 0 50 L 1000 ${points[0].split(',')[1]}`;
+                },
+
+                async generateReport() {
+                    if (this.items.length === 0) return alert("该月并无记忆碎片可供同调。");
+                    this.loading = true;
+                    try {
+                        const content = this.items.map(i => `标题:${i.title}\n内容:${i.content}`).join("\n---\n");
+                        const res = await fetch('/ai/summary', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({ content })
+                        });
+                        const data = await res.json();
+                        
+                        // --- 核心改进：清洗并解析数据 ---
+                        let rawReport = data.report;
+                        // 1. 去掉 Markdown 代码块包裹线
+                        rawReport = rawReport.replace(/```markdown|```/g, '');
+                        // 2. 使用 marked 解析 Markdown 为 HTML
+                        this.report = marked.parse(rawReport.trim());
+                        
+                    } catch(e) { 
+                        this.report = "<p class='text-red-400'>深海扰动严重，数据同步中断。</p>"; 
+                    } finally { this.loading = false; }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
